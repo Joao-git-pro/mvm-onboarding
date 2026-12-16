@@ -102,12 +102,16 @@ export default function Page() {
     try { setClients(JSON.parse(localStorage.getItem('mvm-clients-v2') || '[]')); } catch {}
     fetch('/api/health').then(r => r.json()).then(async h => {
       setHealth(h);
-      if (h.database) {
-        try {
-          const r = await fetch('/api/clients'); const d = await r.json();
-          if (d.clients?.length) { setClients(d.clients); localStorage.setItem('mvm-clients-v2', JSON.stringify(d.clients)); }
-        } catch {}
-      }
+      try {
+        const r = await fetch('/api/clients'); const d = await r.json();
+        if (d.clients?.length) {
+          const local = clientsRef.current;
+          const serverIds = new Set(d.clients.map(c => String(c.id)));
+          const merged = [...d.clients, ...local.filter(c => !serverIds.has(String(c.id)))];
+          setClients(merged); clientsRef.current = merged;
+          try { localStorage.setItem('mvm-clients-v2', JSON.stringify(merged)); } catch {}
+        }
+      } catch {}
     }).catch(() => {});
   }, []);
 
