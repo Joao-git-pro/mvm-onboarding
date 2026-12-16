@@ -1,70 +1,631 @@
 'use client';
-import {useEffect,useState} from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-const palettes=[['#0b3d2e','#d4af37','#ffffff'],['#111827','#f59e0b','#ffffff'],['#7c2d12','#fde68a','#ffffff']];
-function initials(n){return n.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('')||'M'}
-function logoSvg(name,i){const[bg,ac,fg]=palettes[i];return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect width="1024" height="1024" fill="${bg}"/><circle cx="512" cy="430" r="240" fill="none" stroke="${ac}" stroke-width="18"/><text x="512" y="510" font-family="Georgia,serif" font-size="220" fill="${fg}" text-anchor="middle">${initials(name)}</text><text x="512" y="790" font-family="Arial" font-size="72" letter-spacing="6" fill="${fg}" text-anchor="middle">${name.toUpperCase()}</text></svg>`}
-function bannerSvg(name,i){const[bg,ac,fg]=palettes[i];return `<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="720"><rect width="1640" height="720" fill="${bg}"/><circle cx="820" cy="300" r="150" fill="none" stroke="${ac}" stroke-width="12"/><text x="820" y="355" font-family="Georgia,serif" font-size="130" fill="${fg}" text-anchor="middle">${initials(name)}</text><text x="820" y="560" font-family="Arial" font-size="84" letter-spacing="8" fill="${fg}" text-anchor="middle">${name.toUpperCase()}</text></svg>`}
-function coverSvg(title,i){const[bg,ac,fg]=palettes[i];return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><circle cx="256" cy="256" r="250" fill="${bg}"/><circle cx="256" cy="256" r="215" fill="none" stroke="${ac}" stroke-width="10"/><text x="256" y="285" font-family="Georgia,serif" font-size="90" fill="${fg}" text-anchor="middle">${initials(title)}</text></svg>`}
-const dl=(name,content)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:'image/svg+xml'}));a.download=name;a.click()};
+const STEPS = [
+  ['diagnostico', 'Diagnóstico + design system'],
+  ['identidade', '3 pacotes de identidade (logos, capas, banners)'],
+  ['bios', 'Bios e textos de conversão'],
+  ['conteudo', 'Calendário 30 dias, vitrine e Stories'],
+  ['roteiros', '6 roteiros Loja POP'],
+  ['campanha', 'Campanha CMO + remarketing + WhatsApp'],
+];
+const SEGMENTS = ['Calçados', 'Moda feminina', 'Moda masculina', 'Moda infantil', 'Beleza e cosméticos', 'Eletrônicos', 'Móveis e decoração', 'Alimentos', 'Suplementos', 'Pet shop', 'Papelaria', 'Outro'];
+const OBJECTIVES = [['vendas_whatsapp', 'Vendas no WhatsApp'], ['vendas_loja', 'Vendas na loja física'], ['seguidores', 'Crescer seguidores'], ['lancamento', 'Lançamento de loja/produto']];
 
-export default function Page(){
- const [clients,setClients]=useState([]);const [sel,setSel]=useState(null);const [health,setHealth]=useState(null);
- const [form,setForm]=useState({name:'',type:'varejo',cep:'',city:'',state:'',segment:'',instagram:'',facebook:'',objective:'vendas_whatsapp',budget:'',whatsapp:'',notes:'',highlights:'',logoName:''});
- const [msg,setMsg]=useState('');const [plan,setPlan]=useState('');const [ig,setIg]=useState(null);const [busy,setBusy]=useState(false);
- useEffect(()=>{setClients(JSON.parse(localStorage.getItem('mvm-clients')||'[]'));fetch('/api/health').then(r=>r.json()).then(setHealth)},[]);
- const save=list=>{setClients(list);localStorage.setItem('mvm-clients',JSON.stringify(list))};
- async function cepLookup(){const r=await fetch('/api/cep?cep='+form.cep);const d=await r.json();if(d.error)return setMsg(d.error);setForm({...form,city:d.localidade,state:d.uf,notes:(form.notes+' '+d.bairro).trim()});setMsg('CEP localizado: '+d.localidade+'/'+d.uf)}
- async function igLookup(){setBusy(true);const r=await fetch('/api/instagram?username='+encodeURIComponent(form.instagram));const d=await r.json();setBusy(false);if(d.error)return setMsg(d.error);setIg(d);setMsg('Instagram consultado: @'+d.username+' · '+d.followers.toLocaleString('pt-BR')+' seguidores')}
- function register(e){e.preventDefault();if(!form.name||!form.instagram)return setMsg('Nome da loja e Instagram são obrigatórios.');const c={...form,id:Date.now(),instagramData:ig,createdAt:new Date().toISOString()};save([c,...clients]);setSel(c);setMsg('Cliente cadastrado.')}
- async function generate(c){setBusy(true);setPlan('');const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)});const d=await r.json();setBusy(false);if(d.error)return setMsg(d.error);setPlan(d.plan);const list=clients.map(x=>x.id===c.id?{...x,plan:d.plan}:x);save(list)}
- const input={width:'100%',padding:10,margin:'4px 0 12px',borderRadius:8,border:'1px solid #333',background:'#1a1e26',color:'#fff'};
- const btn={padding:'10px 18px',borderRadius:8,border:0,background:'#d4af37',color:'#111',fontWeight:700,cursor:'pointer',marginRight:8};
- const highlights=sel?sel.highlights.split(',').map(s=>s.trim()).filter(Boolean):[];
- return <main style={{maxWidth:1100,margin:'0 auto',padding:24}}>
-  <h1>MVM Onboarding de Clientes</h1>
-  <p style={{color:'#aaa'}}>Cadastro da loja → consulta do Instagram → plano completo no padrão MVM (InstaStore + CMO + Roteiros).</p>
-  {health&&!health.aiConfigured&&<div style={{background:'#3a2b00',padding:14,borderRadius:10}}>⚠️ Geração com IA ainda não configurada: falta <b>OPENAI_API_KEY</b> nas Environment Variables da Vercel. Cadastro, CEP, consulta do Instagram e pacotes de identidade funcionam; o plano de textos só gera depois da chave.</div>}
-  {health&&!health.databaseConfigured&&<p style={{color:'#888'}}>Banco não configurado (DATABASE_URL): cadastros ficam salvos neste navegador.</p>}
-  {msg&&<p style={{background:'#1a1e26',padding:12,borderRadius:8}}>{msg}</p>}
-  <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:24}}>
-   <section><h2>Novo cliente</h2><form onSubmit={register}>
-    <label>Nome da loja*</label><input style={input} value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/>
-    <label>Tipo</label><select style={input} value={form.type} onChange={e=>setForm({...form,type:e.target.value})}><option value="varejo">Varejo</option><option value="atacado">Atacado</option><option value="ambos">Atacado e varejo</option></select>
-    <label>CEP</label><div style={{display:'flex',gap:8}}><input style={input} value={form.cep} onChange={e=>setForm({...form,cep:e.target.value})}/><button type="button" style={{...btn,height:42}} onClick={cepLookup}>Buscar</button></div>
-    <label>Cidade/UF</label><input style={input} value={form.city+(form.state?'/'+form.state:'')} readOnly/>
-    <label>Segmento</label><input style={input} value={form.segment} onChange={e=>setForm({...form,segment:e.target.value})} placeholder="Ex.: Calçados"/>
-    <label>Instagram* (@)</label><div style={{display:'flex',gap:8}}><input style={input} value={form.instagram} onChange={e=>setForm({...form,instagram:e.target.value})}/><button type="button" style={{...btn,height:42}} onClick={igLookup}>Consultar</button></div>
-    {ig&&<p style={{color:'#9c9'}}>@{ig.username} · {ig.followers.toLocaleString('pt-BR')} seguidores · {ig.posts} posts<br/>{ig.biography}</p>}
-    <label>Facebook (opcional)</label><input style={input} value={form.facebook} onChange={e=>setForm({...form,facebook:e.target.value})}/>
-    <label>Destaques reais do perfil (separados por vírgula)</label><input style={input} value={form.highlights} onChange={e=>setForm({...form,highlights:e.target.value})} placeholder="Envios, Localização, Feedback..."/>
-    <label>Logo atual da loja (arquivo)</label><input style={input} type="file" accept="image/*" onChange={e=>setForm({...form,logoName:e.target.files[0]?.name||''})}/>
-    <label>Objetivo</label><select style={input} value={form.objective} onChange={e=>setForm({...form,objective:e.target.value})}><option value="vendas_whatsapp">Vendas no WhatsApp</option><option value="seguidores">Seguidores</option><option value="loja_fisica">Movimento na loja física</option></select>
-    <label>Orçamento diário (opcional)</label><input style={input} value={form.budget} onChange={e=>setForm({...form,budget:e.target.value})}/>
-    <label>WhatsApp (opcional)</label><input style={input} value={form.whatsapp} onChange={e=>setForm({...form,whatsapp:e.target.value})}/>
-    <label>Observações</label><textarea style={input} value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})}/>
-    <button style={btn}>Cadastrar cliente</button></form></section>
-   <section><h2>Clientes cadastrados</h2>
-    {clients.length===0&&<p style={{color:'#888'}}>Nenhum cliente ainda.</p>}
-    {clients.map(c=><div key={c.id} style={{background:'#1a1e26',padding:14,borderRadius:10,marginBottom:10}}>
-      <b>{c.name}</b> · @{c.instagram.replace('@','')} · {c.city}/{c.state}<br/>
-      <button style={{...btn,marginTop:8}} onClick={()=>{setSel(c);setPlan(c.plan||'')}}>Abrir</button>
-      <button style={{...btn,background:'#333',color:'#fff'}} onClick={()=>generate(c)} disabled={busy}>{busy?'Gerando...':'Gerar plano completo'}</button>
-    </div>)}
-   </section>
-  </div>
-  {sel&&<section style={{marginTop:32}}><h2>{sel.name} — pacotes de identidade</h2>
-   <p style={{color:'#aaa'}}>Pacote 1 = evolução fiel da logo atual ({sel.logoName||'anexe a logo no cadastro'}); pacotes 2 e 3 = novas direções. Capas para todos os destaques reais informados.</p>
-   {[0,1,2].map(i=><div key={i} style={{background:'#1a1e26',padding:16,borderRadius:12,marginBottom:16}}>
-     <h3>Pacote {i+1}{i===0?' — evolução fiel':''}</h3>
-     <div dangerouslySetInnerHTML={{__html:logoSvg(sel.name,i).replace('width="1024" height="1024"','width="180" height="180"')}}/>
-     <div dangerouslySetInnerHTML={{__html:bannerSvg(sel.name,i).replace('width="1640" height="720"','width="100%"')}}/>
-     <div style={{display:'flex',gap:12,flexWrap:'wrap'}}>{highlights.map(h=><figure key={h} style={{margin:0,textAlign:'center'}}><div dangerouslySetInnerHTML={{__html:coverSvg(h,i).replace('width="512" height="512"','width="84" height="84"')}}/><figcaption>{h}</figcaption></figure>)}</div>
-     <button style={{...btn,marginTop:10}} onClick={()=>dl(`logo-pacote${i+1}.svg`,logoSvg(sel.name,i))}>Baixar logo</button>
-     <button style={btn} onClick={()=>dl(`banner-facebook-pacote${i+1}.svg`,bannerSvg(sel.name,i))}>Baixar banner 1640×720</button>
-     {highlights.map(h=><button key={h} style={{...btn,background:'#333',color:'#fff',marginTop:6}} onClick={()=>dl(`capa-${h}-pacote${i+1}.svg`,coverSvg(h,i))}>Capa {h}</button>)}
-   </div>)}
-   {(plan||sel.plan)&&<><h2>Plano gerado</h2><pre style={{whiteSpace:'pre-wrap',background:'#fff',color:'#111',padding:24,borderRadius:12}}>{plan||sel.plan}</pre><button style={btn} onClick={()=>window.print()}>Imprimir / salvar PDF</button></>}
-  </section>}
- </main>
+const initials = n => (n || 'M').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || 'M';
+const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const fmtDate = iso => iso ? new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—';
+const fmtDay = iso => iso ? new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR') : '';
+const parseHighlights = text => (text || '').split(/[\n,;]/).map(s => s.trim()).filter(Boolean);
+
+function highlightList(client) {
+  const real = parseHighlights(client.highlights);
+  const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const has = keys => real.some(h => keys.some(k => norm(h).includes(k)));
+  const list = [...real];
+  if (!has(['depoimento', 'feedback', 'avaliac', 'clientes'])) list.push('Depoimentos');
+  if (!has(['envio', 'entrega', 'frete'])) list.push('Envios');
+  return list;
+}
+function paletteOf(plan, i) {
+  const base = [['#0b3d2e', '#d4af37', '#ffffff'], ['#111827', '#f59e0b', '#ffffff'], ['#3b0764', '#e879f9', '#ffffff']];
+  const p = plan?.stages?.diagnostico?.designSystem?.paleta;
+  if (p?.length >= 3) {
+    const hex = papel => p.find(x => (x.papel || '').toLowerCase().includes(papel))?.hex;
+    const bg = hex('prim') || p[0].hex, ac = hex('acento') || hex('secund') || p[1].hex, fg = hex('texto') || '#ffffff';
+    return [[bg, ac, fg], [ac, bg, fg], ['#0f1115', ac, '#ffffff']][i] || base[i];
+  }
+  return base[i];
+}
+function logoSvg(name, i, plan) {
+  const [bg, ac, fg] = paletteOf(plan, i);
+  const shapes = [
+    `<circle cx="512" cy="420" r="235" fill="none" stroke="${ac}" stroke-width="16"/><circle cx="512" cy="420" r="205" fill="none" stroke="${ac}" stroke-width="3" opacity=".55"/>`,
+    `<rect x="292" y="200" width="440" height="440" rx="90" fill="none" stroke="${ac}" stroke-width="16"/>`,
+    `<path d="M512 185 L735 610 L289 610 Z" fill="none" stroke="${ac}" stroke-width="16" stroke-linejoin="round"/>`,
+  ];
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect width="1024" height="1024" fill="${bg}"/>${shapes[i]}<text x="512" y="${i === 2 ? 545 : 505}" font-family="Georgia,serif" font-size="215" fill="${fg}" text-anchor="middle">${initials(name)}</text><text x="512" y="795" font-family="Arial,sans-serif" font-weight="bold" font-size="66" letter-spacing="7" fill="${fg}" text-anchor="middle">${esc(name.toUpperCase())}</text><line x1="362" y1="845" x2="662" y2="845" stroke="${ac}" stroke-width="5"/></svg>`;
+}
+function bannerSvg(name, i, plan) {
+  const [bg, ac, fg] = paletteOf(plan, i);
+  const f = plan?.stages?.diagnostico?.designSystem?.bannerFrases || {};
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="720"><rect width="1640" height="720" fill="${bg}"/><circle cx="150" cy="90" r="260" fill="${ac}" opacity=".14"/><circle cx="1520" cy="660" r="300" fill="${ac}" opacity=".14"/><circle cx="820" cy="215" r="105" fill="none" stroke="${ac}" stroke-width="10"/><text x="820" y="262" font-family="Georgia,serif" font-size="105" fill="${fg}" text-anchor="middle">${initials(name)}</text><text x="820" y="440" font-family="Arial,sans-serif" font-weight="bold" font-size="76" letter-spacing="6" fill="${fg}" text-anchor="middle">${esc(name.toUpperCase())}</text><text x="820" y="525" font-family="Arial,sans-serif" font-size="42" fill="${fg}" opacity=".92" text-anchor="middle">${esc(f.headline || '')}</text><text x="820" y="600" font-family="Arial,sans-serif" font-size="34" fill="${ac}" text-anchor="middle">${esc(f.cta || '')}</text></svg>`;
+}
+function coverSvg(title, i, plan) {
+  const [bg, ac, fg] = paletteOf(plan, i);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect width="512" height="512" fill="${bg}"/><circle cx="256" cy="256" r="218" fill="none" stroke="${ac}" stroke-width="9"/><circle cx="256" cy="256" r="188" fill="none" stroke="${ac}" stroke-width="2" opacity=".5"/><text x="256" y="300" font-family="Georgia,serif" font-size="118" fill="${fg}" text-anchor="middle">${initials(title)}</text></svg>`;
+}
+function download(name, href) { const a = document.createElement('a'); a.href = href; a.download = name; a.click(); }
+const downloadSvg = (name, svg) => download(name, URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })));
+async function composePng({ bgDataUrl, svgFallback, w, h, title, subtitle, cta, palette }) {
+  const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d'); const [bg, ac, fg] = palette;
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+  const src = bgDataUrl || ('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgFallback));
+  await new Promise(res => {
+    const img = new Image();
+    img.onload = () => {
+      if (bgDataUrl) {
+        const s = Math.max(w / img.width, h / img.height);
+        ctx.drawImage(img, (w - img.width * s) / 2, (h - img.height * s) / 2, img.width * s, img.height * s);
+        ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.fillRect(0, 0, w, h);
+      } else ctx.drawImage(img, 0, 0, w, h);
+      res();
+    };
+    img.onerror = res; img.src = src;
+  });
+  if (bgDataUrl && title) {
+    ctx.textAlign = 'center'; ctx.fillStyle = fg;
+    ctx.font = `bold ${Math.round(w * 0.052)}px Arial`; ctx.fillText(title.toUpperCase(), w / 2, h * 0.58);
+    if (subtitle) { ctx.font = `${Math.round(w * 0.028)}px Arial`; ctx.fillText(subtitle, w / 2, h * 0.70); }
+    if (cta) { ctx.font = `bold ${Math.round(w * 0.024)}px Arial`; ctx.fillStyle = ac; ctx.fillText(cta, w / 2, h * 0.81); }
+  }
+  return canvas.toDataURL('image/png');
+}
+
+export default function Page() {
+  const [view, setView] = useState('novo');
+  const [clients, setClients] = useState([]);
+  const [selId, setSelId] = useState(null);
+  const [health, setHealth] = useState(null);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState('');
+  const [tab, setTab] = useState('diagnostico');
+  const [form, setForm] = useState({ name: '', type: 'varejo', cep: '', city: '', state: '', neighborhood: '', segment: 'Calçados', instagram: '', facebook: '', objective: 'vendas_whatsapp', budget: '', whatsapp: '', notes: '', highlights: '', logoDataUrl: '', logoName: '', productPhotos: [] });
+  const [ig, setIg] = useState(null);
+  const [igError, setIgError] = useState('');
+  const [scriptNote, setScriptNote] = useState({});
+  const clientsRef = useRef([]); clientsRef.current = clients;
+  const sel = clients.find(c => c.id === selId) || null;
+
+  useEffect(() => {
+    try { setClients(JSON.parse(localStorage.getItem('mvm-clients-v2') || '[]')); } catch {}
+    fetch('/api/health').then(r => r.json()).then(async h => {
+      setHealth(h);
+      if (h.database) {
+        try {
+          const r = await fetch('/api/clients'); const d = await r.json();
+          if (d.clients?.length) { setClients(d.clients); localStorage.setItem('mvm-clients-v2', JSON.stringify(d.clients)); }
+        } catch {}
+      }
+    }).catch(() => {});
+  }, []);
+
+  function persist(list) {
+    setClients(list); clientsRef.current = list;
+    try { localStorage.setItem('mvm-clients-v2', JSON.stringify(list)); }
+    catch { setMsg('Atenção: o navegador ficou sem espaço para salvar imagens grandes. Configure DATABASE_URL para persistir no banco.'); }
+  }
+  function saveClient(client) {
+    const list = clientsRef.current.some(c => c.id === client.id)
+      ? clientsRef.current.map(c => c.id === client.id ? client : c)
+      : [client, ...clientsRef.current];
+    persist(list);
+    if (health?.database) fetch('/api/clients', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(client) }).catch(() => {});
+    return client;
+  }
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+
+  async function cepLookup() {
+    if (form.cep.replace(/\D/g, '').length !== 8) return setMsg('Digite o CEP com 8 números.');
+    setBusy('cep');
+    const r = await fetch('/api/cep?cep=' + form.cep); const d = await r.json(); setBusy('');
+    if (d.error) return setMsg(d.error);
+    setForm(f => ({ ...f, city: d.localidade, state: d.uf, neighborhood: d.bairro || '' }));
+    setMsg(`CEP localizado: ${d.bairro ? d.bairro + ', ' : ''}${d.localidade}/${d.uf}`);
+  }
+  async function igLookup(handle) {
+    const h = (handle || form.instagram).replace('@', '').trim();
+    if (!h) return setMsg('Informe o @ do Instagram.');
+    setBusy('ig'); setIgError('');
+    const r = await fetch('/api/instagram?username=' + encodeURIComponent(h));
+    const d = await r.json(); setBusy('');
+    if (d.error) { setIg(null); setIgError(d.error); return null; }
+    setIg(d);
+    setMsg(`Instagram consultado: @${d.username} · ${Number(d.followers || 0).toLocaleString('pt-BR')} seguidores · ${d.postsCount} posts`);
+    return d;
+  }
+  function readFiles(files, cb) {
+    [...files].slice(0, 6).forEach(file => {
+      const reader = new FileReader();
+      reader.onload = () => cb(reader.result, file.name);
+      reader.readAsDataURL(file);
+    });
+  }
+  function register(e) {
+    e.preventDefault();
+    if (!form.name.trim() || !form.instagram.trim()) return setMsg('Nome da loja e Instagram são obrigatórios.');
+    const client = { ...form, id: Date.now(), instagram: form.instagram.replace('@', '').trim(), instagramData: ig, igError: igError || null, createdAt: new Date().toISOString(), plan: null };
+    saveClient(client); setSelId(client.id); setView('cliente'); setTab('gerar');
+    setMsg('Cliente cadastrado. Agora gere o plano completo.');
+  }
+  async function callStage(stage, client, extra = {}) {
+    const r = await fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ stage, client, extra }) });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    return d.data;
+  }
+  async function callImage(kind, client, direction, index, title) {
+    const r = await fetch('/api/image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, client, direction, index, title }) });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    return d.dataUrl;
+  }
+  async function generateIdentity(client, plan) {
+    const ds = plan.stages.diagnostico?.designSystem;
+    const directions = ds?.direcoes?.length === 3 ? ds.direcoes : [
+      { nome: 'Evolução fiel', conceito: 'Mesma identidade da logo atual, refinada' },
+      { nome: 'Monograma tipográfico', conceito: 'Iniciais da loja em tipografia premium' },
+      { nome: 'Símbolo abstrato', conceito: 'Símbolo novo e memorável do segmento' },
+    ];
+    const titles = highlightList(client);
+    const packages = []; let imageError = null;
+    for (let i = 0; i < 3; i++) {
+      const pkg = { direction: directions[i], logoAi: null, bannerAi: null, coversAi: {} };
+      if (health?.imageProvider) {
+        try { pkg.logoAi = await callImage('logo', client, directions[i], i); } catch (e) { imageError = e.message; }
+        try { pkg.bannerAi = await callImage('banner', client, directions[i], i); } catch (e) { imageError = e.message; }
+        for (const t of titles) {
+          try { pkg.coversAi[t] = await callImage('cover', client, directions[i], i, t); }
+          catch (e) { imageError = e.message; break; }
+        }
+      }
+      packages.push(pkg); plan.packages = [...packages];
+      saveClient({ ...client, plan: { ...plan } });
+    }
+    plan.imageError = imageError; plan.highlightTitles = titles;
+    return plan;
+  }
+  async function generatePlan(client, { restart = false } = {}) {
+    if (!health?.textProvider) { setView('config'); return setMsg('Configure uma chave de IA para gerar o plano — veja a tela de Configuração.'); }
+    let current = { ...client };
+    const consulted = current.instagramData?.consultedAt;
+    if (!consulted || Date.now() - new Date(consulted).getTime() > 24 * 3600 * 1000) {
+      const fresh = await igLookup(current.instagram);
+      if (fresh) current = { ...current, instagramData: fresh, igError: null };
+    }
+    const extraScripts = current.plan?.extraScripts || [];
+    let plan = restart || !current.plan
+      ? { stages: {}, packages: [], steps: {}, generatedAt: new Date().toISOString(), extraScripts }
+      : { ...current.plan, stages: { ...current.plan.stages }, steps: { ...current.plan.steps } };
+    current = saveClient({ ...current, plan });
+    for (const [stage, label] of STEPS) {
+      if (plan.steps[stage] === 'pronto' && !restart) continue;
+      setBusy(stage); plan.steps[stage] = 'gerando';
+      current = saveClient({ ...current, plan: { ...plan } });
+      try {
+        if (stage === 'identidade') plan = await generateIdentity(current, plan);
+        else plan.stages[stage] = await callStage(stage, current, { designSystem: plan.stages.diagnostico?.designSystem });
+        plan.steps[stage] = 'pronto'; delete plan.error;
+      } catch (e) {
+        plan.steps[stage] = 'erro'; plan.error = `${label}: ${e.message}`;
+        saveClient({ ...current, plan: { ...plan } }); setBusy('');
+        return setMsg(`A geração parou em "${label}". O progresso ficou salvo — corrija e clique em Continuar geração. Detalhe: ${e.message}`);
+      }
+      current = saveClient({ ...current, plan: { ...plan } });
+    }
+    setBusy(''); setTab('diagnostico');
+    setMsg('Plano completo gerado no padrão MVM.');
+  }
+  async function addScript(client) {
+    setBusy('roteiroExtra');
+    try {
+      const titles = [...(client.plan.stages.roteiros?.roteiros || []), ...(client.plan.extraScripts || [])].map(r => r.titulo);
+      const d = await callStage('roteiroExtra', client, { existingTitles: titles });
+      saveClient({ ...client, plan: { ...client.plan, extraScripts: [...(client.plan.extraScripts || []), d.roteiro] } });
+      setMsg('Roteiro extra gerado.');
+    } catch (e) { setMsg(e.message); }
+    setBusy('');
+  }
+  async function regenScript(client, index, isExtra) {
+    const note = scriptNote[(isExtra ? 'x' : 'r') + index];
+    if (!note?.trim()) return setMsg('Escreva o que mudar nesse roteiro e aperte Enter.');
+    setBusy('regen' + index);
+    try {
+      const current = isExtra ? client.plan.extraScripts[index] : client.plan.stages.roteiros.roteiros[index];
+      const d = await callStage('roteiroExtra', client, { alteracao: note, current });
+      const plan = { ...client.plan, stages: { ...client.plan.stages }, extraScripts: [...(client.plan.extraScripts || [])] };
+      if (isExtra) plan.extraScripts[index] = d.roteiro;
+      else plan.stages.roteiros = { roteiros: plan.stages.roteiros.roteiros.map((r, i) => i === index ? d.roteiro : r) };
+      saveClient({ ...client, plan }); setMsg('Roteiro refeito com a alteração.');
+    } catch (e) { setMsg(e.message); }
+    setBusy('');
+  }
+
+  const plan = sel?.plan;
+  const diag = plan?.stages?.diagnostico;
+  const allScripts = [...(plan?.stages?.roteiros?.roteiros || []).map((r, i) => ({ r, i, extra: false })),
+                      ...(plan?.extraScripts || []).map((r, i) => ({ r, i, extra: true }))];
+  const stepsDone = STEPS.filter(([s]) => plan?.steps?.[s] === 'pronto').length;
+
+  return (
+    <div className="shell">
+      <aside className="side no-print">
+        <div className="brand"><div className="brandMark">M</div><div><strong>MVM</strong><span>Ecossistema de Vendas</span></div></div>
+        <nav>
+          <button className={view === 'novo' ? 'on' : ''} onClick={() => setView('novo')}>＋ Novo cliente</button>
+          <button className={view === 'clientes' || view === 'cliente' ? 'on' : ''} onClick={() => setView('clientes')}>Clientes cadastrados <em>{clients.length}</em></button>
+          <button className={view === 'config' ? 'on' : ''} onClick={() => setView('config')}>⚙ Configuração / IA</button>
+        </nav>
+        <div className="sideStatus">
+          <p><i className={health?.textProvider ? 'dot ok' : 'dot bad'} /> Agente de IA: {health ? (health.textProvider || 'sem chave') : '…'}</p>
+          <p><i className={health?.imageProvider ? 'dot ok' : 'dot bad'} /> Imagens IA: {health ? (health.imageProvider || 'SVG composto') : '…'}</p>
+          <p><i className={health?.database ? 'dot ok' : 'dot warn'} /> Banco: {health ? (health.database ? 'Postgres' : 'navegador') : '…'}</p>
+        </div>
+      </aside>
+
+      <main className="main no-print">
+        {msg && <div className="msg" onClick={() => setMsg('')}>{msg}</div>}
+        {!health?.textProvider && health && view !== 'config' && (
+          <div className="alert">⚠ Nenhuma chave de IA configurada — cadastro e consulta funcionam, mas a geração do plano precisa de <b>OPENAI_API_KEY</b>, <b>ANTHROPIC_API_KEY</b> ou <b>GEMINI_API_KEY</b> na Vercel. <button className="link" onClick={() => setView('config')}>Ver passo a passo</button></div>
+        )}
+
+        {view === 'config' && (
+          <section className="card">
+            <h1>Configuração do agente de IA</h1>
+            <p>O agente roda <b>dentro deste aplicativo</b> — a equipe usa sem depender de ninguém. Ele aceita qualquer uma das chaves abaixo; vale a primeira que estiver presente (OpenAI → Anthropic → Gemini).</p>
+            <table className="tbl"><tbody>
+              <tr><td><code>OPENAI_API_KEY</code></td><td>Texto + imagem (logos, banners, capas)</td><td>{health?.openai ? '✅ configurada' : '—'}</td></tr>
+              <tr><td><code>ANTHROPIC_API_KEY</code></td><td>Texto (Claude). Imagem cai para SVG composto</td><td>{health?.anthropic ? '✅ configurada' : '—'}</td></tr>
+              <tr><td><code>GEMINI_API_KEY</code></td><td>Texto + imagem (Google)</td><td>{health?.gemini ? '✅ configurada' : '—'}</td></tr>
+              <tr><td><code>DATABASE_URL</code></td><td>Postgres/Supabase — clientes salvos entre aparelhos</td><td>{health?.database ? '✅ configurado' : '— (navegador)'}</td></tr>
+            </tbody></table>
+            <h3>Passo a passo na Vercel</h3>
+            <ol className="steps">
+              <li>Abra <b>vercel.com</b> → projeto <b>mvm-onboarding</b> → <b>Settings</b> → <b>Environment Variables</b>.</li>
+              <li>Adicione <code>OPENAI_API_KEY</code> (ou <code>ANTHROPIC_API_KEY</code> / <code>GEMINI_API_KEY</code>) com a chave da empresa, em Production.</li>
+              <li>Opcional: <code>OPENAI_MODEL</code>, <code>ANTHROPIC_MODEL</code>, <code>GEMINI_MODEL</code> para trocar o modelo; <code>DATABASE_URL</code> para o banco.</li>
+              <li><b>Deployments</b> → ⋯ no último deploy → <b>Redeploy</b>. Pronto: o status aqui do lado fica verde.</li>
+            </ol>
+            <p className="muted">A chave fica só no servidor da Vercel, nunca no código nem no navegador. O uso é cobrado por geração pelo provedor escolhido.</p>
+          </section>
+        )}
+
+        {view === 'novo' && (
+          <form className="card" onSubmit={register}>
+            <h1>Novo cliente</h1>
+            <p className="muted">Cadastre a loja, consulte o Instagram real e gere o plano completo no padrão MVM: diagnóstico, 3 pacotes de identidade, bios, calendário, vitrine, Stories, roteiros, campanha e PDF.</p>
+            <div className="grid2">
+              <label>Nome da loja *<input value={form.name} onChange={e => set('name', e.target.value)} placeholder="Ex.: Shoes Palmas" /></label>
+              <label>Tipo de venda<select value={form.type} onChange={e => set('type', e.target.value)}><option value="varejo">Varejo</option><option value="atacado">Atacado</option><option value="ambos">Atacado e varejo</option></select></label>
+              <label>CEP<div className="row"><input value={form.cep} onChange={e => set('cep', e.target.value)} placeholder="00000-000" /><button type="button" className="btn ghost" disabled={busy === 'cep'} onClick={cepLookup}>{busy === 'cep' ? 'Buscando…' : 'Buscar'}</button></div></label>
+              <label>Cidade/UF<input value={[form.neighborhood, form.city && `${form.city}/${form.state}`].filter(Boolean).join(' · ')} readOnly placeholder="Preenchido pelo CEP" /></label>
+              <label>Segmento<select value={form.segment} onChange={e => set('segment', e.target.value)}>{SEGMENTS.map(s => <option key={s}>{s}</option>)}</select></label>
+              <label>Objetivo<select value={form.objective} onChange={e => set('objective', e.target.value)}>{OBJECTIVES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+              <label>Instagram da loja *<div className="row"><input value={form.instagram} onChange={e => set('instagram', e.target.value)} placeholder="@loja" /><button type="button" className="btn ghost" disabled={busy === 'ig'} onClick={() => igLookup()}>{busy === 'ig' ? 'Consultando…' : 'Consultar'}</button></div></label>
+              <label>Facebook (opcional)<input value={form.facebook} onChange={e => set('facebook', e.target.value)} placeholder="facebook.com/loja" /></label>
+              <label>Orçamento de anúncios (opcional)<input value={form.budget} onChange={e => set('budget', e.target.value)} placeholder="Ex.: R$ 100/dia" /></label>
+              <label>WhatsApp da loja (opcional)<input value={form.whatsapp} onChange={e => set('whatsapp', e.target.value)} placeholder="(00) 00000-0000" /></label>
+            </div>
+            {ig && (
+              <div className="igCard">
+                {ig.profilePic && <img src={ig.profilePic} alt="" />}
+                <div>
+                  <strong>@{ig.username}</strong> {ig.fullName && <span>· {ig.fullName}</span>}
+                  <p>{Number(ig.followers || 0).toLocaleString('pt-BR')} seguidores · {Number(ig.following || 0).toLocaleString('pt-BR')} seguindo · {ig.postsCount} posts{ig.avgLikes != null && ` · média ${ig.avgLikes} curtidas`}{ig.lastPostDate && ` · último post ${fmtDay(ig.lastPostDate.slice(0, 10))}`}</p>
+                  {ig.biography && <p className="bio">{ig.biography}</p>}
+                  <p className="muted">Consultado em {fmtDate(ig.consultedAt)}. {ig.highlightsNote}</p>
+                </div>
+              </div>
+            )}
+            {igError && <div className="alert">{igError}</div>}
+            <label>Destaques reais do Instagram (um por linha, na ordem do perfil)
+              <textarea rows={4} value={form.highlights} onChange={e => set('highlights', e.target.value)} placeholder={'Envios Br\nLocalização\nFeedback\n…'} />
+              <small className="muted">Capas serão geradas para TODOS eles. Depoimentos e Envios só entram se não houver equivalente.</small>
+            </label>
+            <div className="grid2">
+              <label>Logo atual da loja<input type="file" accept="image/*" onChange={e => readFiles(e.target.files, (url, name) => setForm(f => ({ ...f, logoDataUrl: url, logoName: name })))} />
+                {form.logoDataUrl && <span className="row"><img className="thumb" src={form.logoDataUrl} alt="" /><small>{form.logoName} — a 1ª logo será evolução fiel dela</small></span>}</label>
+              <label>Fotos de produtos<input type="file" accept="image/*" multiple onChange={e => readFiles(e.target.files, url => setForm(f => ({ ...f, productPhotos: [...f.productPhotos, url].slice(0, 6) })))} />
+                <span className="row">{form.productPhotos.map((p, i) => <img key={i} className="thumb" src={p} alt="" />)}</span></label>
+            </div>
+            <label>Observações<textarea rows={2} value={form.notes} onChange={e => set('notes', e.target.value)} placeholder="O que a equipe já sabe da loja…" /></label>
+            <button className="btn big" type="submit">Cadastrar cliente</button>
+          </form>
+        )}
+
+        {view === 'clientes' && (
+          <section className="card">
+            <h1>Clientes cadastrados</h1>
+            {!clients.length && <p className="muted">Nenhum cliente ainda. Cadastre o primeiro em “Novo cliente”.</p>}
+            <div className="clientGrid">
+              {clients.map(c => (
+                <article key={c.id} className="clientCard" onClick={() => { setSelId(c.id); setView('cliente'); setTab(c.plan ? 'diagnostico' : 'gerar'); }}>
+                  <div className="avatar">{c.instagramData?.profilePic ? <img src={c.instagramData.profilePic} alt="" /> : initials(c.name)}</div>
+                  <strong>{c.name}</strong>
+                  <span>@{c.instagram} · {c.segment}</span>
+                  <span>{[c.city && `${c.city}/${c.state}`, c.type].filter(Boolean).join(' · ')}</span>
+                  <em>{c.plan ? `Plano: ${STEPS.filter(([s]) => c.plan.steps?.[s] === 'pronto').length}/${STEPS.length} etapas` : 'Sem plano gerado'}</em>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {view === 'cliente' && sel && (
+          <>
+            <section className="card head">
+              <div className="avatar big">{sel.instagramData?.profilePic ? <img src={sel.instagramData.profilePic} alt="" /> : initials(sel.name)}</div>
+              <div className="grow">
+                <h1>{sel.name}</h1>
+                <p className="muted">@{sel.instagram} · {sel.segment} · {sel.type}{sel.city && ` · ${sel.city}/${sel.state}`}
+                  {sel.instagramData && ` · ${Number(sel.instagramData.followers || 0).toLocaleString('pt-BR')} seguidores (consulta ${fmtDate(sel.instagramData.consultedAt)})`}</p>
+                {sel.igError && <p className="warnText">{sel.igError}</p>}
+                {diag?.diagnostico?.divergencias?.length > 0 && <p className="warnText">⚠ Divergência: {diag.diagnostico.divergencias.join(' · ')}</p>}
+              </div>
+              <div className="headBtns">
+                <button className="btn" disabled={!!busy} onClick={() => generatePlan(sel)}>{busy ? 'Gerando…' : plan ? (stepsDone === STEPS.length ? 'Gerar de novo' : 'Continuar geração') : 'Gerar plano completo'}</button>
+                {plan && stepsDone > 0 && <button className="btn ghost" disabled={!!busy} onClick={() => generatePlan(sel, { restart: true })}>Regerar tudo</button>}
+                {plan && <button className="btn ghost" onClick={() => window.print()}>Baixar PDF</button>}
+              </div>
+            </section>
+
+            <section className="card">
+              <h3>Geração em etapas {plan && `— ${stepsDone}/${STEPS.length}`}</h3>
+              <ul className="stepList">
+                {STEPS.map(([s, label]) => (
+                  <li key={s} className={plan?.steps?.[s] || ''}>
+                    <span>{plan?.steps?.[s] === 'pronto' ? '✅' : plan?.steps?.[s] === 'gerando' ? '⏳' : plan?.steps?.[s] === 'erro' ? '❌' : '○'}</span>{label}
+                  </li>
+                ))}
+              </ul>
+              {plan?.error && <div className="alert">{plan.error}</div>}
+              {plan?.imageError && <div className="alert">Imagens: {plan.imageError} A identidade foi composta em SVG com a paleta do design system.</div>}
+              {!plan && <p className="muted">Nenhum plano gerado ainda. Clique em “Gerar plano completo” — as etapas salvam o progresso e retomam de onde pararam.</p>}
+            </section>
+
+            {plan && (
+              <>
+                <div className="tabs">
+                  {[['diagnostico', 'Diagnóstico'], ['identidade', 'Identidade'], ['bios', 'Bios'], ['conteudo', 'Conteúdo'], ['roteiros', 'Roteiros'], ['campanha', 'Campanha']].map(([t, l]) => (
+                    <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{l}</button>
+                  ))}
+                </div>
+
+                {tab === 'diagnostico' && diag && (
+                  <section className="card">
+                    <div className="scoreRow">
+                      <div className="score"><strong>{diag.diagnostico?.instaScore ?? '—'}</strong><span>/100 InstaScore</span></div>
+                      <div className="score meta"><strong>{diag.diagnostico?.meta ?? 98}</strong><span>meta após melhorias</span></div>
+                      <p className="grow">{diag.diagnostico?.resumoExecutivo}</p>
+                    </div>
+                    <h3>O que identificamos no perfil hoje</h3>
+                    {(diag.diagnostico?.pontos || []).map((p, i) => (
+                      <div key={i} className="item"><strong>{p.nome} — {p.nota ?? 'sem evidência'}/10</strong><p>{p.evidencia}</p><p className="muted">Correção: {p.correcao}</p></div>
+                    ))}
+                    <h3>Plano de melhorias</h3>
+                    {(diag.diagnostico?.planoMelhorias || []).map((p, i) => <div key={i} className="item"><strong>{p.frente}</strong><p>{p.oQueFaremos}</p></div>)}
+                    <h3>Posicionamento</h3>
+                    <p><b>Público:</b> {diag.posicionamento?.publico}<br /><b>Diferencial:</b> {diag.posicionamento?.diferencial}<br /><b>Tom de voz:</b> {diag.posicionamento?.tomDeVoz}<br /><b>Promessa:</b> {diag.posicionamento?.promessa}</p>
+                    <h3>Design system — {diag.designSystem?.estilo}</h3>
+                    <div className="swatches">{(diag.designSystem?.paleta || []).map((c, i) => (
+                      <div key={i} className="swatch"><i style={{ background: c.hex }} /><strong>{c.hex}</strong><span>{c.papel} · {c.uso}</span></div>
+                    ))}</div>
+                    <p className="muted">Tipografia: {diag.designSystem?.tipografia?.titulos} / {diag.designSystem?.tipografia?.texto} · Logo atual: {diag.designSystem?.logoOriginalAnalise}</p>
+                  </section>
+                )}
+
+                {tab === 'identidade' && (
+                  <section className="card">
+                    <h3>3 pacotes de identidade</h3>
+                    {sel.logoDataUrl && <p className="muted">Logo atual: <img className="thumb" src={sel.logoDataUrl} alt="" /> — o pacote 1 é a evolução fiel dela.</p>}
+                    {(plan.packages || []).map((pkg, i) => (
+                      <div key={i} className="pkg">
+                        <h4>Pacote {i + 1} — {pkg.direction?.nome}</h4>
+                        <p className="muted">{pkg.direction?.conceito}</p>
+                        <div className="pkgRow">
+                          <figure>
+                            {pkg.logoAi ? <img className="logoImg" src={pkg.logoAi} alt="" /> : <span dangerouslySetInnerHTML={{ __html: logoSvg(sel.name, i, plan) }} className="svgBox" />}
+                            <figcaption>Logo 1024×1024</figcaption>
+                            <button className="btn small" onClick={async () => download(`logo-${i + 1}.png`, await composePng({ bgDataUrl: pkg.logoAi, svgFallback: logoSvg(sel.name, i, plan), w: 1024, h: 1024, palette: paletteOf(plan, i) }))}>Baixar PNG</button>
+                            {!pkg.logoAi && <button className="btn small ghost" onClick={() => downloadSvg(`logo-${i + 1}.svg`, logoSvg(sel.name, i, plan))}>SVG</button>}
+                          </figure>
+                          <figure className="grow">
+                            {pkg.bannerAi ? <img className="bannerImg" src={pkg.bannerAi} alt="" /> : <span dangerouslySetInnerHTML={{ __html: bannerSvg(sel.name, i, plan) }} className="svgBox wide" />}
+                            <figcaption>Banner Facebook 1640×720</figcaption>
+                            <button className="btn small" onClick={async () => {
+                              const f = diag?.designSystem?.bannerFrases || {};
+                              download(`banner-facebook-${i + 1}.png`, await composePng({ bgDataUrl: pkg.bannerAi, svgFallback: bannerSvg(sel.name, i, plan), w: 1640, h: 720, title: sel.name, subtitle: f.headline, cta: f.cta, palette: paletteOf(plan, i) }));
+                            }}>Baixar PNG</button>
+                            {!pkg.bannerAi && <button className="btn small ghost" onClick={() => downloadSvg(`banner-facebook-${i + 1}.svg`, bannerSvg(sel.name, i, plan))}>SVG</button>}
+                          </figure>
+                        </div>
+                        <p className="muted">Capas de destaque ({(plan.highlightTitles || []).length}):</p>
+                        <div className="covers">
+                          {(plan.highlightTitles || []).map(t => (
+                            <figure key={t}>
+                              {pkg.coversAi?.[t] ? <img className="coverImg" src={pkg.coversAi[t]} alt="" /> : <span dangerouslySetInnerHTML={{ __html: coverSvg(t, i, plan) }} className="svgBox cover" />}
+                              <figcaption>{t}</figcaption>
+                              <button className="btn small ghost" onClick={async () => download(`capa-${t}.png`, await composePng({ bgDataUrl: pkg.coversAi?.[t], svgFallback: coverSvg(t, i, plan), w: 512, h: 512, palette: paletteOf(plan, i) }))}>PNG</button>
+                            </figure>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                    {!plan.packages?.length && <p className="muted">Identidade ainda não gerada — rode a geração.</p>}
+                  </section>
+                )}
+
+                {tab === 'bios' && plan.stages.bios && (
+                  <section className="card">
+                    <h3>3 bios de Instagram</h3>
+                    <div className="grid3">{plan.stages.bios.biosInstagram?.map((b, i) => (
+                      <div key={i} className="item"><strong>{b.nome}</strong><pre>{(b.linhas || []).join('\n')}</pre><small className="muted">{b.caracteres} caracteres</small></div>
+                    ))}</div>
+                    <h3>Bios de Facebook</h3>
+                    {plan.stages.bios.biosFacebook?.map((b, i) => (
+                      <div key={i} className="item"><strong>{b.nome}</strong><p>{b.apresentacao}</p><p className="muted">{b.sobre}</p></div>
+                    ))}
+                    <h3>Mensagem do link da bio (WhatsApp)</h3>
+                    <div className="bubble">{plan.stages.bios.mensagemLinkBio}</div>
+                    <h3>Melhorias do perfil</h3>
+                    <ul>{plan.stages.bios.melhoriasPerfil?.map((m, i) => <li key={i}>{m}</li>)}</ul>
+                  </section>
+                )}
+
+                {tab === 'conteudo' && plan.stages.conteudo && (
+                  <section className="card">
+                    <h3>Calendário de 30 dias</h3>
+                    <div className="tableWrap"><table className="tbl"><thead><tr><th>Data</th><th>Formato</th><th>Tema</th><th>Gancho</th><th>CTA</th><th>Funil</th></tr></thead>
+                      <tbody>{plan.stages.conteudo.calendario?.map((d, i) => (
+                        <tr key={i} className={d.dataComercial ? 'highlightRow' : ''}><td>{fmtDay(d.data)}{d.dataComercial && <b> ★ {d.dataComercial}</b>}</td><td>{d.formato}</td><td>{d.tema}</td><td>{d.gancho}</td><td>{d.cta}</td><td>{d.etapaFunil}</td></tr>
+                      ))}</tbody></table></div>
+                    <h3>Vitrine — 9 posts (3 fixados + 6)</h3>
+                    <div className="grid3">{plan.stages.conteudo.vitrine?.map((p, i) => (
+                      <div key={i} className="item"><strong>{p.fixado ? '📌 Fixado' : 'Post'} {p.posicao} — {p.tema}</strong><p>{p.legenda}</p><small className="muted">{(p.hashtags || []).join(' ')}</small></div>
+                    ))}</div>
+                    <h3>7 Stories diários</h3>
+                    {plan.stages.conteudo.storiesDiarios?.map((s, i) => <div key={i} className="item"><strong>{s.ordem}. {s.tipo}</strong><p>{s.roteiro}</p><small className="muted">CTA: {s.cta}</small></div>)}
+                    <h3>Roteiro de Stories por destaque</h3>
+                    {plan.stages.conteudo.storiesDestaques?.map((s, i) => (
+                      <div key={i} className="item"><strong>{s.destaque}</strong><ol>{(s.stories || []).map((x, j) => <li key={j}>{x}</li>)}</ol></div>
+                    ))}
+                  </section>
+                )}
+
+                {tab === 'roteiros' && (
+                  <section className="card">
+                    <h3>Roteiros de vídeo até 40s — padrão Loja POP ({allScripts.length})</h3>
+                    {allScripts.map(({ r, i, extra }) => (
+                      <div key={(extra ? 'x' : 'r') + i} className="item">
+                        <strong>{r.titulo}</strong> <span className="muted">· {r.angulo}{extra ? ' · extra' : ''}</span>
+                        {(r.blocos || []).map((b, j) => <p key={j}><b>{b.tempo}</b> — “{b.fala}” <span className="muted">[{b.cena}]</span></p>)}
+                        <p className="muted">CTA: {r.cta} · Legenda: {r.legendaSugerida}</p>
+                        <div className="row">
+                          <input placeholder="Regerar com alterações: escreva o que mudar e aperte Enter"
+                            value={scriptNote[(extra ? 'x' : 'r') + i] || ''}
+                            onChange={e => setScriptNote(s => ({ ...s, [(extra ? 'x' : 'r') + i]: e.target.value }))}
+                            onKeyDown={e => { if (e.key === 'Enter') regenScript(sel, i, extra); }} />
+                          <button className="btn small ghost" disabled={!!busy} onClick={() => regenScript(sel, i, extra)}>Regerar</button>
+                        </div>
+                      </div>
+                    ))}
+                    <button className="btn" disabled={!!busy} onClick={() => addScript(sel)}>{busy === 'roteiroExtra' ? 'Gerando…' : '＋ Gerar mais um roteiro'}</button>
+                  </section>
+                )}
+
+                {tab === 'campanha' && plan.stages.campanha && (
+                  <section className="card">
+                    <h3>Campanha CMO — 7 blocos (sempre pausada para aprovação)</h3>
+                    <p><b>1 · Objetivo:</b> {plan.stages.campanha.campanha?.bloco1Objetivo}</p>
+                    <h4>2 · Estrutura</h4>
+                    <div className="tableWrap"><table className="tbl"><thead><tr><th>Conjunto</th><th>Nome</th><th>Público</th><th>R$/dia</th><th>Início</th></tr></thead>
+                      <tbody>{plan.stages.campanha.campanha?.bloco2Estrutura?.map((c, i) => <tr key={i}><td>{c.conjunto}</td><td>{c.nome}</td><td>{c.publico}</td><td>{Number(c.orcamentoDia).toFixed(2).replace('.', ',')}</td><td>{c.inicio}</td></tr>)}</tbody></table></div>
+                    <h4>3 · Anúncios</h4>
+                    {plan.stages.campanha.campanha?.bloco3Anuncios?.map((a, i) => <div key={i} className="item"><strong>{a.conjunto} — {a.headline}</strong><p>{a.texto}</p><small className="muted">CTA: {a.cta} · Criativo: {a.criativo}</small></div>)}
+                    <h4>4 · Configuração</h4>
+                    <ol>{plan.stages.campanha.campanha?.bloco4Configuracao?.map((l, i) => <li key={i}>{l}</li>)}</ol>
+                    <h4>5 · Mensagens rastreáveis</h4>
+                    {plan.stages.campanha.campanha?.bloco5MensagensRastreaveis?.map((m, i) => <div key={i} className="bubble"><b>{m.origem}:</b> {m.mensagem}</div>)}
+                    <h4>6 · Auditoria</h4>
+                    <ul>{plan.stages.campanha.campanha?.bloco6Auditoria?.map((l, i) => <li key={i}>{l}</li>)}</ul>
+                    <h4>7 · Checklist pré-publicação</h4>
+                    {plan.stages.campanha.campanha?.bloco7Checklist?.map((c, i) => (
+                      <label key={i} className="check">
+                        <input type="checkbox" checked={!!c.ok} onChange={e => {
+                          const p = { ...sel.plan, stages: { ...sel.plan.stages } };
+                          p.stages.campanha = { ...p.stages.campanha, campanha: { ...p.stages.campanha.campanha, bloco7Checklist: p.stages.campanha.campanha.bloco7Checklist.map((x, j) => j === i ? { ...x, ok: e.target.checked } : x) } };
+                          saveClient({ ...sel, plan: p });
+                        }} /> {c.item} <span className="muted">{c.obs}</span>
+                      </label>
+                    ))}
+                    <h3>Remarketing 30/60/180</h3>
+                    {plan.stages.campanha.remarketing?.map((r, i) => <div key={i} className="item"><strong>{r.janela}</strong><p>{r.publico}</p><div className="bubble">{r.mensagem}</div><small className="muted">{r.oferta}</small></div>)}
+                    <h3>Mensagens de WhatsApp</h3>
+                    {plan.stages.campanha.mensagensWhatsApp?.map((m, i) => <div key={i}><strong>{m.nome}</strong><div className="bubble">{m.texto}</div></div>)}
+                    <h3>Mensagem para o cliente</h3>
+                    <div className="bubble">{plan.stages.campanha.mensagemCliente}</div>
+                  </section>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </main>
+
+      {sel && plan && <PrintPlan client={sel} plan={plan} scripts={allScripts} />}
+    </div>
+  );
+}
+
+function PrintPlan({ client, plan, scripts }) {
+  const diag = plan.stages.diagnostico;
+  const [bg, ac] = paletteOf(plan, 0);
+  return (
+    <div className="printOnly">
+      <div className="printCover" style={{ background: bg }}>
+        <p>MVM ECOSSISTEMA DE VENDAS</p>
+        <h1>{client.name}</h1>
+        <p>Plano de onboarding · @{client.instagram} · {client.segment}{client.city && ` · ${client.city}/${client.state}`}</p>
+        <p>Gerado em {fmtDate(plan.generatedAt)}</p>
+      </div>
+      {client.instagramData && <>
+        <h2>O perfil hoje</h2>
+        <p>@{client.instagramData.username} — {Number(client.instagramData.followers || 0).toLocaleString('pt-BR')} seguidores, {client.instagramData.postsCount} posts. Bio: {client.instagramData.biography || '—'} (consulta em {fmtDate(client.instagramData.consultedAt)})</p>
+      </>}
+      {diag && <>
+        <h2>Diagnóstico oficial — InstaScore {diag.diagnostico?.instaScore ?? '—'}/100 → meta {diag.diagnostico?.meta ?? 98}/100</h2>
+        <p>{diag.diagnostico?.resumoExecutivo}</p>
+        {(diag.diagnostico?.pontos || []).map((p, i) => <p key={i}><b>{p.nome} ({p.nota ?? '—'}/10):</b> {p.evidencia} Correção: {p.correcao}</p>)}
+        <h2>Plano de melhorias</h2>
+        {(diag.diagnostico?.planoMelhorias || []).map((p, i) => <p key={i}><b>{p.frente}:</b> {p.oQueFaremos}</p>)}
+        <h2>Design system</h2>
+        <p>{diag.designSystem?.estilo} · {(diag.designSystem?.paleta || []).map(c => `${c.papel} ${c.hex}`).join(' · ')}</p>
+      </>}
+      {(plan.packages || []).map((pkg, i) => (
+        <div key={i} className="printPkg">
+          <h2>Identidade {i + 1} — {pkg.direction?.nome}</h2>
+          <p>{pkg.direction?.conceito}</p>
+          {pkg.logoAi ? <img src={pkg.logoAi} style={{ width: 220 }} alt="" /> : <span dangerouslySetInnerHTML={{ __html: logoSvg(client.name, i, plan) }} className="svgBox printLogo" />}
+          {pkg.bannerAi ? <img src={pkg.bannerAi} style={{ width: '100%' }} alt="" /> : <span dangerouslySetInnerHTML={{ __html: bannerSvg(client.name, i, plan) }} className="svgBox wide" />}
+          <div className="covers">{(plan.highlightTitles || []).map(t => (
+            <figure key={t}>{pkg.coversAi?.[t] ? <img className="coverImg" src={pkg.coversAi[t]} alt="" /> : <span dangerouslySetInnerHTML={{ __html: coverSvg(t, i, plan) }} className="svgBox cover" />}<figcaption>{t}</figcaption></figure>
+          ))}</div>
+        </div>
+      ))}
+      {plan.stages.bios && <>
+        <h2>Bios de Instagram</h2>
+        {plan.stages.bios.biosInstagram?.map((b, i) => <pre key={i}>{b.nome}{'\n'}{(b.linhas || []).join('\n')}</pre>)}
+        <h2>Bios de Facebook</h2>
+        {plan.stages.bios.biosFacebook?.map((b, i) => <p key={i}><b>{b.nome}:</b> {b.apresentacao} — {b.sobre}</p>)}
+      </>}
+      {plan.stages.conteudo && <>
+        <h2>Calendário de 30 dias</h2>
+        <table className="tbl"><tbody>{plan.stages.conteudo.calendario?.map((d, i) => <tr key={i}><td>{fmtDay(d.data)}{d.dataComercial && ` ★ ${d.dataComercial}`}</td><td>{d.formato}</td><td>{d.tema}</td><td>{d.cta}</td></tr>)}</tbody></table>
+        <h2>Vitrine — 9 posts</h2>
+        {plan.stages.conteudo.vitrine?.map((p, i) => <p key={i}><b>{p.fixado ? 'Fixado' : 'Post'} {p.posicao} — {p.tema}:</b> {p.legenda} {(p.hashtags || []).join(' ')}</p>)}
+      </>}
+      <h2>Roteiros de vídeo (até 40s)</h2>
+      {scripts.map(({ r }, i) => <div key={i}><h3>{r.titulo}</h3>{(r.blocos || []).map((b, j) => <p key={j}><b>{b.tempo}:</b> “{b.fala}” [{b.cena}]</p>)}</div>)}
+      {plan.stages.campanha && <>
+        <h2>Campanha CMO</h2>
+        <p>{plan.stages.campanha.campanha?.bloco1Objetivo}</p>
+        {(plan.stages.campanha.campanha?.bloco2Estrutura || []).map((c, i) => <p key={i}><b>{c.conjunto}</b> {c.nome} — {c.publico} — R$ {Number(c.orcamentoDia).toFixed(2).replace('.', ',')}/dia ({c.inicio})</p>)}
+        <h2>Remarketing</h2>
+        {(plan.stages.campanha.remarketing || []).map((r, i) => <p key={i}><b>{r.janela}:</b> {r.mensagem}</p>)}
+        <h2>Próximos passos</h2>
+        <p>Aprovar identidade e bios, aplicar capas e banner, gravar os roteiros e liberar a campanha pausada para revisão final antes de publicar.</p>
+      </>}
+    </div>
+  );
 }

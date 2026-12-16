@@ -1,1 +1,5 @@
-export const metadata={title:'MVM Onboarding de Clientes'};export default function L({children}){return <html lang='pt-BR'><body style={{margin:0,fontFamily:'system-ui,sans-serif',background:'#0f1115',color:'#f2f2f2'}}>{children}</body></html>}
+import './globals.css';
+export const metadata = { title: 'MVM Onboarding de Clientes', description: 'Onboarding de clientes da MVM Ecossistema de Vendas com agente de IA' };
+export default function L({ children }) {
+  return <html lang="pt-BR"><body>{children}</body></html>;
+}
