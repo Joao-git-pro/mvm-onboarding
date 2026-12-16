@@ -1,0 +1,1 @@
+export async function GET(req){const cep=new URL(req.url).searchParams.get('cep')?.replace(/\D/g,'');if(!cep||cep.length!==8)return Response.json({error:'CEP inválido'},{status:400});const r=await fetch(`https://viacep.com.br/ws/${cep}/json/`);const d=await r.json();if(d.erro)return Response.json({error:'CEP não encontrado'},{status:404});return Response.json(d)}
