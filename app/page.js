@@ -332,41 +332,38 @@ export default function Page() {
       <main className="main no-print">
         {msg && <div className="msg" onClick={() => setMsg('')}>{msg}</div>}
         {!health?.textProvider && health && view !== 'config' && (
-          <div className="alert">⚠ Nenhuma chave de IA configurada — cadastro e consulta funcionam, mas a geração do plano precisa de uma chave de IA na Vercel — recomendado <b>GROQ_API_KEY</b> (Llama 4, barato). <button className="link" onClick={() => setView('config')}>Ver passo a passo</button></div>
+          <div className="alert">⚠ Nenhuma chave de IA configurada — cadastro e consulta funcionam, mas a geração do plano precisa de uma chave de IA na Vercel — recomendado <b>GROQ_API_KEY</b> grátis em console.groq.com. <button className="link" onClick={() => setView('config')}>Ver passo a passo</button></div>
         )}
 
         {view === 'config' && (
           <section className="card">
-            <h1>Configuração — arquitetura e custos de IA</h1>
-            <p>Fluxo: <b>API de dados</b> coleta o Instagram → <b>agente de texto</b> gera o plano → <b>API de imagens</b> gera capas e pacotes. Texto barato primeiro; Meta Muse Wonder (US$4/M) é só opção, não padrão.</p>
-            <h3>1 · Agente de IA (texto) — nesta ordem de custo</h3>
+            <h1>Configuração — stack gratuita de IA</h1>
+            <p><b>Recomendação gratuita final:</b> <code>GROQ_API_KEY</code> (texto+visão) + <code>OPENROUTER_API_KEY</code> (reserva :free) + imagem em SVG limpo + Instagram público/manual. Pagos nunca entram sozinhos — só forçando <code>AI_PROVIDER</code>/<code>IMAGE_PROVIDER</code>.</p>
+            <h3>1 · Agente de IA (texto) — gratuitos com fallback automático</h3>
             <table className="tbl"><tbody>
-              <tr><td><code>GROQ_API_KEY</code></td><td><b>Recomendado.</b> Llama 4 Maverick via Groq — ~US$0,20/M entrada, US$0,60/M saída, ultra-rápido, lê a logo/fotos</td><td>{health?.groq ? '✅ configurada' : '—'}</td></tr>
-              <tr><td><code>TOGETHER_API_KEY</code></td><td>Llama 4 Maverick via Together AI — faixa US$0,10–0,60/M tokens</td><td>{health?.together ? '✅ configurada' : '—'}</td></tr>
-              <tr><td><code>OPENROUTER_API_KEY</code></td><td>Llama 4 Maverick via OpenRouter — faixa US$0,10–0,60/M tokens</td><td>{health?.openrouter ? '✅ configurada' : '—'}</td></tr>
-              <tr><td><code>GEMINI_API_KEY</code></td><td>Gemini 2.5 Flash — barato e lê visualmente logo/fotos; também gera imagem</td><td>{health?.gemini ? '✅ configurada' : '—'}</td></tr>
-              <tr><td><code>OPENAI_API_KEY</code></td><td>GPT-4o mini (texto+visão) e GPT-Image (~US$0,03–0,04/imagem)</td><td>{health?.openai ? '✅ configurada' : '—'}</td></tr>
-              <tr><td><code>ANTHROPIC_API_KEY</code></td><td>Claude — texto/visão, sem imagem</td><td>{health?.anthropic ? '✅ configurada' : '—'}</td></tr>
-              <tr><td><code>MODEL_API_KEY</code></td><td>Meta Muse Wonder — US$4/M entrada, US$20/M saída. Último recurso</td><td>{health?.meta ? '✅ configurada' : '—'}</td></tr>
+              <tr><td><code>GROQ_API_KEY</code></td><td><b>GRÁTIS · recomendado.</b> GPT-OSS 120B (texto) + Qwen 3.8 27B (lê logo/fotos) em console.groq.com, sem cartão. Limites free: 10 req/min, 100/dia, 8K tokens/min, 200K/dia — plano completo usa várias chamadas, então 1–2 clientes/dia com folga</td><td>{health?.groq ? '✅ configurada' : '—'}</td></tr>
+              <tr><td><code>OPENROUTER_API_KEY</code></td><td><b>GRÁTIS · reserva.</b> Modelos <code>:free</code> via openrouter/free em openrouter.ai — 20 req/min, 50/dia sem comprar nada; disponibilidade varia</td><td>{health?.openrouter ? '✅ configurada' : '—'}</td></tr>
+              <tr><td><code>GEMINI_API_KEY</code></td><td><b>GRÁTIS quando o projeto permite.</b> Gemini Flash free tier com visão; limite por projeto no AI Studio — projeto com billing/sem free tier retorna erro e o sistema cai pra próxima rota</td><td>{health?.gemini ? '✅ configurada' : '—'}</td></tr>
+              <tr><td><code>TOGETHER_API_KEY</code> · <code>OPENAI_API_KEY</code> · <code>ANTHROPIC_API_KEY</code> · <code>MODEL_API_KEY</code></td><td><b>PAGO · opção manual.</b> Together/OpenAI/Claude/Meta Muse Wonder (US$4/M) só rodam com <code>AI_PROVIDER</code> forçado</td><td>{(health?.together||health?.openai||health?.anthropic||health?.meta) ? '✅ presente (manual)' : '—'}</td></tr>
             </tbody></table>
-            <h3>2 · Imagens IA (por imagem gerada, não por token)</h3>
+            <h3>2 · Imagens — gratuito limpo por padrão</h3>
             <table className="tbl"><tbody>
-              <tr><td><code>FAL_KEY</code></td><td><b>Recomendado.</b> Flux Schnell via Fal.ai — ~US$0,003/imagem</td><td>{health?.fal ? '✅ configurada' : '—'}</td></tr>
-              <tr><td><code>REPLICATE_API_TOKEN</code></td><td>Flux Schnell via Replicate — ~US$0,003–0,025/imagem</td><td>{health?.replicate ? '✅ configurada' : '—'}</td></tr>
-              <tr><td colSpan="2">Sem chave de imagem: identidade composta em SVG com a paleta, com aviso na tela.</td><td>SVG</td></tr>
+              <tr><td>SVG composto</td><td><b>GRÁTIS · padrão.</b> Logo/banner/capas compostos com a paleta e tipografia reais, sem marca d'água — é o que vai pro cliente sem custo</td><td>{health?.imageProvider === 'svg' ? '✅ ativo' : health?.imageProvider}</td></tr>
+              <tr><td><code>IMAGE_PROVIDER=pollinations</code></td><td><b>GRÁTIS · opcional, com ressalvas.</b> Pollinations Classic sem chave: 1 imagem a cada 45s por IP, até 768px, <b>com logo da Pollinations na imagem</b> e sem garantia — serve pra fundo/textura, não pra logo final do cliente</td><td>{health?.imageProvider === 'pollinations' ? '✅ ativo' : '—'}</td></tr>
+              <tr><td><code>FAL_KEY</code> · <code>REPLICATE_API_TOKEN</code></td><td><b>PAGO · opção manual.</b> Flux Schnell ~US$0,003–0,025/imagem, só com <code>IMAGE_PROVIDER=fal</code> ou <code>replicate</code></td><td>{(health?.fal||health?.replicate) ? '✅ presente (manual)' : '—'}</td></tr>
             </tbody></table>
-            <h3>3 · Dados do Instagram</h3>
+            <h3>3 · Dados do Instagram — gratuito por padrão</h3>
             <table className="tbl"><tbody>
-              <tr><td><code>APIFY_TOKEN</code></td><td>Apify — coleta bio, seguidores, posts e destaques públicos (rota preferida)</td><td>{health?.apify ? '✅ configurada' : '—'}</td></tr>
-              <tr><td><code>RAPIDAPI_KEY</code></td><td>RapidAPI — precisa também de <code>RAPIDAPI_INSTAGRAM_HOST</code> da API escolhida</td><td>{health?.rapidapi ? '✅ configurada' : '—'}</td></tr>
-              <tr><td colSpan="2">Sem API de dados: consulta pública (pode ser bloqueada) + campo manual de destaques. <b>Graph API</b> só para contas conectadas/autorizadas pelo cliente, com app Meta — preparo futuro, sem fingir conexão.</td><td>{health?.instagramProvider || 'publico'}</td></tr>
+              <tr><td><code>APIFY_TOKEN</code></td><td><b>GRÁTIS (créditos).</b> Apify plano free: US$5/mês de crédito sem cartão; coleta bio/seguidores/posts. Quando o crédito acaba, volta pra consulta pública</td><td>{health?.apify ? '✅ configurada' : '—'}</td></tr>
+              <tr><td><code>RAPIDAPI_KEY</code></td><td><b>PAGO · opção manual.</b> RapidAPI só com <code>INSTAGRAM_PROVIDER=rapidapi</code> + <code>RAPIDAPI_INSTAGRAM_HOST</code></td><td>{health?.rapidapi ? '✅ configurada' : '—'}</td></tr>
+              <tr><td colSpan="2"><b>GRÁTIS · padrão:</b> consulta pública (pode ser bloqueada pelo Instagram) + campo manual de destaques. <b>Graph API</b> só para contas conectadas/autorizadas pelo cliente, com app Meta — preparo futuro, sem fingir conexão.</td><td>{health?.instagramProvider || 'publico'}</td></tr>
               <tr><td><code>DATABASE_URL</code></td><td>Postgres/Supabase — clientes salvos entre aparelhos</td><td>{health?.database ? '✅ configurado' : '— (navegador)'}</td></tr>
             </tbody></table>
             <h3>Passo a passo na Vercel</h3>
             <ol className="steps">
-              <li>Pegue a chave do provedor escolhido (ex.: <b>console.groq.com</b> para Groq, <b>fal.ai</b> para imagens, <b>console.apify.com</b> para dados).</li>
-              <li><b>vercel.com</b> → projeto <b>mvm-onboarding</b> → <b>Settings</b> → <b>Environment Variables</b> → adicione a variável em Production. Só as que você escolher — uma de texto já libera a geração.</li>
-              <li>Modelos são configuráveis: <code>GROQ_MODEL</code>, <code>TOGETHER_MODEL</code>, <code>OPENROUTER_MODEL</code>, <code>FAL_IMAGE_MODEL</code>, <code>REPLICATE_IMAGE_MODEL</code>; <code>AI_PROVIDER</code>/<code>IMAGE_PROVIDER</code> forçam um provedor.</li>
+              <li>Pegue as chaves gratuitas: <b>console.groq.com</b> → API Keys (GROQ_API_KEY) e <b>openrouter.ai</b> → Keys (OPENROUTER_API_KEY). Opcional: <b>console.apify.com</b> (APIFY_TOKEN, US$5/mês free).</li>
+              <li><b>vercel.com</b> → projeto <b>mvm-onboarding</b> → <b>Settings</b> → <b>Environment Variables</b> → adicione a variável em Production. A da Groq sozinha já libera a geração; a do OpenRouter é a reserva quando o limite free apertar.</li>
+              <li>Modelos são configuráveis: <code>GROQ_MODEL</code>, <code>GROQ_VISION_MODEL</code>, <code>OPENROUTER_MODEL</code> (mantenha um modelo <code>:free</code> pra continuar grátis); <code>AI_PROVIDER</code>/<code>IMAGE_PROVIDER</code> forçam um provedor.</li>
               <li><b>Deployments</b> → ⋯ no último deploy → <b>Redeploy</b>. O status aqui do lado mostra o provedor ativo.</li>
             </ol>
             <p className="muted">Chaves ficam só no servidor da Vercel, nunca no código nem no navegador.</p>

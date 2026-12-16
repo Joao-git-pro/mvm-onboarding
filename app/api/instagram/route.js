@@ -1,7 +1,8 @@
 // Consulta do Instagram — fluxo MVM: API de dados coleta o perfil bruto ->
 // agente de texto gera o plano -> prompts visuais -> API de imagens gera as capas.
-// Rotas, nesta ordem: Apify (APIFY_TOKEN) > RapidAPI (RAPIDAPI_KEY + RAPIDAPI_INSTAGRAM_HOST)
-// > consulta pública > campo manual de destaques (na tela). Nada é inventado.
+// GRÁTIS por padrão: consulta pública + campo manual. Apify entra se houver token
+// (plano free: US$5/mês de crédito, sem cartão). RapidAPI é pago/opcional e só roda
+// com INSTAGRAM_PROVIDER=rapidapi. Nada é inventado.
 // Graph API: só para contas conectadas/autorizadas pelo cliente (exige app Meta +
 // login do cliente); estrutura preparada na tela de Configuração, sem fingir conexão.
 export const maxDuration = 120;
@@ -108,8 +109,8 @@ export async function GET(req) {
   const u = new URL(req.url).searchParams.get('username')?.replace('@', '').trim();
   if (!u) return Response.json({ error: 'Informe o @' }, { status: 400 });
   const routes = [];
-  if (process.env.APIFY_TOKEN) routes.push(viaApify);
-  if (process.env.RAPIDAPI_KEY && process.env.RAPIDAPI_INSTAGRAM_HOST) routes.push(viaRapidApi);
+  if ((process.env.INSTAGRAM_PROVIDER || '').toLowerCase() === 'rapidapi' && process.env.RAPIDAPI_KEY && process.env.RAPIDAPI_INSTAGRAM_HOST) routes.push(viaRapidApi);
+  else if (process.env.APIFY_TOKEN) routes.push(viaApify);
   routes.push(viaPublico);
   let lastErr;
   for (const route of routes) {
