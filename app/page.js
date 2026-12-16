@@ -332,29 +332,44 @@ export default function Page() {
       <main className="main no-print">
         {msg && <div className="msg" onClick={() => setMsg('')}>{msg}</div>}
         {!health?.textProvider && health && view !== 'config' && (
-          <div className="alert">⚠ Nenhuma chave de IA configurada — cadastro e consulta funcionam, mas a geração do plano precisa de <b>MODEL_API_KEY</b> (Meta), <b>OPENAI_API_KEY</b>, <b>ANTHROPIC_API_KEY</b> ou <b>GEMINI_API_KEY</b> na Vercel. <button className="link" onClick={() => setView('config')}>Ver passo a passo</button></div>
+          <div className="alert">⚠ Nenhuma chave de IA configurada — cadastro e consulta funcionam, mas a geração do plano precisa de uma chave de IA na Vercel — recomendado <b>GROQ_API_KEY</b> (Llama 4, barato). <button className="link" onClick={() => setView('config')}>Ver passo a passo</button></div>
         )}
 
         {view === 'config' && (
           <section className="card">
-            <h1>Configuração do agente de IA</h1>
-            <p>O agente roda <b>dentro deste aplicativo</b> — a equipe usa sem depender de ninguém. Ele aceita qualquer uma das chaves abaixo; vale a primeira que estiver presente (Meta → OpenAI → Anthropic → Gemini).</p>
+            <h1>Configuração — arquitetura e custos de IA</h1>
+            <p>Fluxo: <b>API de dados</b> coleta o Instagram → <b>agente de texto</b> gera o plano → <b>API de imagens</b> gera capas e pacotes. Texto barato primeiro; Meta Muse Wonder (US$4/M) é só opção, não padrão.</p>
+            <h3>1 · Agente de IA (texto) — nesta ordem de custo</h3>
             <table className="tbl"><tbody>
-              <tr><td><code>MODEL_API_KEY</code></td><td><b>Meta Model API (Muse Wonder)</b> — texto, o cérebro principal. Imagem cai para SVG composto ou outra chave</td><td>{health?.meta ? '✅ configurada' : '—'}</td></tr>
-              <tr><td><code>OPENAI_API_KEY</code></td><td>Texto + imagem (logos, banners, capas)</td><td>{health?.openai ? '✅ configurada' : '—'}</td></tr>
-              <tr><td><code>ANTHROPIC_API_KEY</code></td><td>Texto (Claude). Imagem cai para SVG composto</td><td>{health?.anthropic ? '✅ configurada' : '—'}</td></tr>
-              <tr><td><code>GEMINI_API_KEY</code></td><td>Texto + imagem (Google)</td><td>{health?.gemini ? '✅ configurada' : '—'}</td></tr>
+              <tr><td><code>GROQ_API_KEY</code></td><td><b>Recomendado.</b> Llama 4 Maverick via Groq — ~US$0,20/M entrada, US$0,60/M saída, ultra-rápido, lê a logo/fotos</td><td>{health?.groq ? '✅ configurada' : '—'}</td></tr>
+              <tr><td><code>TOGETHER_API_KEY</code></td><td>Llama 4 Maverick via Together AI — faixa US$0,10–0,60/M tokens</td><td>{health?.together ? '✅ configurada' : '—'}</td></tr>
+              <tr><td><code>OPENROUTER_API_KEY</code></td><td>Llama 4 Maverick via OpenRouter — faixa US$0,10–0,60/M tokens</td><td>{health?.openrouter ? '✅ configurada' : '—'}</td></tr>
+              <tr><td><code>GEMINI_API_KEY</code></td><td>Gemini 2.5 Flash — barato e lê visualmente logo/fotos; também gera imagem</td><td>{health?.gemini ? '✅ configurada' : '—'}</td></tr>
+              <tr><td><code>OPENAI_API_KEY</code></td><td>GPT-4o mini (texto+visão) e GPT-Image (~US$0,03–0,04/imagem)</td><td>{health?.openai ? '✅ configurada' : '—'}</td></tr>
+              <tr><td><code>ANTHROPIC_API_KEY</code></td><td>Claude — texto/visão, sem imagem</td><td>{health?.anthropic ? '✅ configurada' : '—'}</td></tr>
+              <tr><td><code>MODEL_API_KEY</code></td><td>Meta Muse Wonder — US$4/M entrada, US$20/M saída. Último recurso</td><td>{health?.meta ? '✅ configurada' : '—'}</td></tr>
+            </tbody></table>
+            <h3>2 · Imagens IA (por imagem gerada, não por token)</h3>
+            <table className="tbl"><tbody>
+              <tr><td><code>FAL_KEY</code></td><td><b>Recomendado.</b> Flux Schnell via Fal.ai — ~US$0,003/imagem</td><td>{health?.fal ? '✅ configurada' : '—'}</td></tr>
+              <tr><td><code>REPLICATE_API_TOKEN</code></td><td>Flux Schnell via Replicate — ~US$0,003–0,025/imagem</td><td>{health?.replicate ? '✅ configurada' : '—'}</td></tr>
+              <tr><td colSpan="2">Sem chave de imagem: identidade composta em SVG com a paleta, com aviso na tela.</td><td>SVG</td></tr>
+            </tbody></table>
+            <h3>3 · Dados do Instagram</h3>
+            <table className="tbl"><tbody>
+              <tr><td><code>APIFY_TOKEN</code></td><td>Apify — coleta bio, seguidores, posts e destaques públicos (rota preferida)</td><td>{health?.apify ? '✅ configurada' : '—'}</td></tr>
+              <tr><td><code>RAPIDAPI_KEY</code></td><td>RapidAPI — precisa também de <code>RAPIDAPI_INSTAGRAM_HOST</code> da API escolhida</td><td>{health?.rapidapi ? '✅ configurada' : '—'}</td></tr>
+              <tr><td colSpan="2">Sem API de dados: consulta pública (pode ser bloqueada) + campo manual de destaques. <b>Graph API</b> só para contas conectadas/autorizadas pelo cliente, com app Meta — preparo futuro, sem fingir conexão.</td><td>{health?.instagramProvider || 'publico'}</td></tr>
               <tr><td><code>DATABASE_URL</code></td><td>Postgres/Supabase — clientes salvos entre aparelhos</td><td>{health?.database ? '✅ configurado' : '— (navegador)'}</td></tr>
             </tbody></table>
             <h3>Passo a passo na Vercel</h3>
             <ol className="steps">
-              <li>Abra <b>vercel.com</b> → projeto <b>mvm-onboarding</b> → <b>Settings</b> → <b>Environment Variables</b>.</li>
-              <li><b>Chave da Meta:</b> entre em <b>dev.meta.ai</b> com a conta Meta → dashboard da Model API → <b>API keys</b> → <b>Create API key</b> (ative o faturamento/cartão na conta para o uso pago). Copie a chave na hora, ela só aparece uma vez.</li>
-              <li>Adicione <code>MODEL_API_KEY</code> com essa chave, em Production. (Alternativas: <code>OPENAI_API_KEY</code> / <code>ANTHROPIC_API_KEY</code> / <code>GEMINI_API_KEY</code>.)</li>
-              <li>Opcional: <code>MODEL_API_MODEL</code> (padrão muse-wonder-1.0), <code>AI_PROVIDER</code> para forçar um provedor; <code>DATABASE_URL</code> para o banco.</li>
-              <li><b>Deployments</b> → ⋯ no último deploy → <b>Redeploy</b>. Pronto: o status aqui do lado fica verde.</li>
+              <li>Pegue a chave do provedor escolhido (ex.: <b>console.groq.com</b> para Groq, <b>fal.ai</b> para imagens, <b>console.apify.com</b> para dados).</li>
+              <li><b>vercel.com</b> → projeto <b>mvm-onboarding</b> → <b>Settings</b> → <b>Environment Variables</b> → adicione a variável em Production. Só as que você escolher — uma de texto já libera a geração.</li>
+              <li>Modelos são configuráveis: <code>GROQ_MODEL</code>, <code>TOGETHER_MODEL</code>, <code>OPENROUTER_MODEL</code>, <code>FAL_IMAGE_MODEL</code>, <code>REPLICATE_IMAGE_MODEL</code>; <code>AI_PROVIDER</code>/<code>IMAGE_PROVIDER</code> forçam um provedor.</li>
+              <li><b>Deployments</b> → ⋯ no último deploy → <b>Redeploy</b>. O status aqui do lado mostra o provedor ativo.</li>
             </ol>
-            <p className="muted">A chave fica só no servidor da Vercel, nunca no código nem no navegador. O uso é cobrado por geração pelo provedor escolhido.</p>
+            <p className="muted">Chaves ficam só no servidor da Vercel, nunca no código nem no navegador.</p>
           </section>
         )}
 
