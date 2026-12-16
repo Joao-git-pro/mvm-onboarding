@@ -281,14 +281,15 @@ export default function Page() {
       <main className="main no-print">
         {msg && <div className="msg" onClick={() => setMsg('')}>{msg}</div>}
         {!health?.textProvider && health && view !== 'config' && (
-          <div className="alert">⚠ Nenhuma chave de IA configurada — cadastro e consulta funcionam, mas a geração do plano precisa de <b>OPENAI_API_KEY</b>, <b>ANTHROPIC_API_KEY</b> ou <b>GEMINI_API_KEY</b> na Vercel. <button className="link" onClick={() => setView('config')}>Ver passo a passo</button></div>
+          <div className="alert">⚠ Nenhuma chave de IA configurada — cadastro e consulta funcionam, mas a geração do plano precisa de <b>MODEL_API_KEY</b> (Meta), <b>OPENAI_API_KEY</b>, <b>ANTHROPIC_API_KEY</b> ou <b>GEMINI_API_KEY</b> na Vercel. <button className="link" onClick={() => setView('config')}>Ver passo a passo</button></div>
         )}
 
         {view === 'config' && (
           <section className="card">
             <h1>Configuração do agente de IA</h1>
-            <p>O agente roda <b>dentro deste aplicativo</b> — a equipe usa sem depender de ninguém. Ele aceita qualquer uma das chaves abaixo; vale a primeira que estiver presente (OpenAI → Anthropic → Gemini).</p>
+            <p>O agente roda <b>dentro deste aplicativo</b> — a equipe usa sem depender de ninguém. Ele aceita qualquer uma das chaves abaixo; vale a primeira que estiver presente (Meta → OpenAI → Anthropic → Gemini).</p>
             <table className="tbl"><tbody>
+              <tr><td><code>MODEL_API_KEY</code></td><td><b>Meta Model API (Muse Wonder)</b> — texto, o cérebro principal. Imagem cai para SVG composto ou outra chave</td><td>{health?.meta ? '✅ configurada' : '—'}</td></tr>
               <tr><td><code>OPENAI_API_KEY</code></td><td>Texto + imagem (logos, banners, capas)</td><td>{health?.openai ? '✅ configurada' : '—'}</td></tr>
               <tr><td><code>ANTHROPIC_API_KEY</code></td><td>Texto (Claude). Imagem cai para SVG composto</td><td>{health?.anthropic ? '✅ configurada' : '—'}</td></tr>
               <tr><td><code>GEMINI_API_KEY</code></td><td>Texto + imagem (Google)</td><td>{health?.gemini ? '✅ configurada' : '—'}</td></tr>
@@ -297,8 +298,9 @@ export default function Page() {
             <h3>Passo a passo na Vercel</h3>
             <ol className="steps">
               <li>Abra <b>vercel.com</b> → projeto <b>mvm-onboarding</b> → <b>Settings</b> → <b>Environment Variables</b>.</li>
-              <li>Adicione <code>OPENAI_API_KEY</code> (ou <code>ANTHROPIC_API_KEY</code> / <code>GEMINI_API_KEY</code>) com a chave da empresa, em Production.</li>
-              <li>Opcional: <code>OPENAI_MODEL</code>, <code>ANTHROPIC_MODEL</code>, <code>GEMINI_MODEL</code> para trocar o modelo; <code>DATABASE_URL</code> para o banco.</li>
+              <li><b>Chave da Meta:</b> entre em <b>dev.meta.ai</b> com a conta Meta → dashboard da Model API → <b>API keys</b> → <b>Create API key</b> (ative o faturamento/cartão na conta para o uso pago). Copie a chave na hora, ela só aparece uma vez.</li>
+              <li>Adicione <code>MODEL_API_KEY</code> com essa chave, em Production. (Alternativas: <code>OPENAI_API_KEY</code> / <code>ANTHROPIC_API_KEY</code> / <code>GEMINI_API_KEY</code>.)</li>
+              <li>Opcional: <code>MODEL_API_MODEL</code> (padrão muse-wonder-1.0), <code>AI_PROVIDER</code> para forçar um provedor; <code>DATABASE_URL</code> para o banco.</li>
               <li><b>Deployments</b> → ⋯ no último deploy → <b>Redeploy</b>. Pronto: o status aqui do lado fica verde.</li>
             </ol>
             <p className="muted">A chave fica só no servidor da Vercel, nunca no código nem no navegador. O uso é cobrado por geração pelo provedor escolhido.</p>
