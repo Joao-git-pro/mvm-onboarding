@@ -106,8 +106,9 @@ export default function Page() {
         const r = await fetch('/api/clients'); const d = await r.json();
         if (d.clients?.length) {
           const local = clientsRef.current;
-          const serverIds = new Set(d.clients.map(c => String(c.id)));
-          const merged = [...d.clients, ...local.filter(c => !serverIds.has(String(c.id)))];
+          const deleted = new Set(JSON.parse(localStorage.getItem('mvm-deleted-v1') || '[]').map(String));
+          const localIds = new Set(local.map(c => String(c.id)));
+          const merged = [...local, ...d.clients.filter(c => !localIds.has(String(c.id)) && !deleted.has(String(c.id)))];
           setClients(merged); clientsRef.current = merged;
           try { localStorage.setItem('mvm-clients-v2', JSON.stringify(merged)); } catch {}
         }
@@ -256,6 +257,56 @@ export default function Page() {
     setBusy('');
   }
 
+  function startEdit(client) {
+    setForm({ name: '', type: 'varejo', cep: '', city: '', state: '', neighborhood: '', segment: 'Calçados', instagram: '', facebook: '', objective: 'vendas_whatsapp', budget: '', whatsapp: '', notes: '', highlights: '', logoDataUrl: '', logoName: '', productPhotos: [], ...client });
+    setIg(client.instagramData || null); setIgError(client.igError || '');
+    setSelId(client.id); setView('editar');
+  }
+  function saveEdit(e) {
+    e.preventDefault();
+    if (!form.name.trim() || !form.instagram.trim()) return setMsg('Nome da loja e Instagram são obrigatórios.');
+    const updated = { ...sel, ...form, id: sel.id, plan: sel.plan, createdAt: sel.createdAt,
+      instagram: form.instagram.replace('@', '').trim(),
+      instagramData: ig && ig.username === form.instagram.replace('@', '').trim() ? ig : (form.instagram.replace('@','').trim() === sel.instagram ? sel.instagramData : null),
+      igError: igError || null, editedAt: new Date().toISOString() };
+    saveClient(updated); setView('cliente');
+    setMsg('Cadastro atualizado. Regere o plano inteiro ou as etapas que quiser a partir do cadastro editado.');
+  }
+  function deleteClient(client) {
+    if (!window.confirm(`Excluir ${client.name} e todo o plano gerado? Isso não tem volta.`)) return;
+    const deleted = new Set(JSON.parse(localStorage.getItem('mvm-deleted-v1') || '[]').map(String));
+    deleted.add(String(client.id));
+    try { localStorage.setItem('mvm-deleted-v1', JSON.stringify([...deleted])); } catch {}
+    persist(clientsRef.current.filter(c => c.id !== client.id));
+    if (health?.database) fetch('/api/clients?id=' + encodeURIComponent(client.id), { method: 'DELETE' }).catch(() => {});
+    setSelId(null); setView('clientes'); setMsg(`Cliente ${client.name} excluído.`);
+  }
+  async function reconsult(client) {
+    const fresh = await igLookup(client.instagram);
+    if (fresh) { saveClient({ ...client, instagramData: fresh, igError: null }); setMsg(`Instagram reconsultado: @${fresh.username} · ${Number(fresh.followers || 0).toLocaleString('pt-BR')} seguidores.`); }
+    else if (igError) saveClient({ ...client, igError });
+  }
+  async function regenStage(client, stage) {
+    if (!health?.textProvider) { setView('config'); return setMsg('Configure uma chave de IA para regerar — veja a tela de Configuração.'); }
+    const label = STEPS.find(([s]) => s === stage)?.[1] || stage;
+    let plan2 = client.plan ? { ...client.plan, stages: { ...client.plan.stages }, steps: { ...client.plan.steps } }
+      : { stages: {}, packages: [], steps: {}, generatedAt: new Date().toISOString(), extraScripts: [] };
+    setBusy(stage); plan2.steps[stage] = 'gerando';
+    let current = saveClient({ ...client, plan: plan2 });
+    try {
+      if (stage === 'identidade') plan2 = await generateIdentity(current, plan2);
+      else plan2.stages[stage] = await callStage(stage, current, { designSystem: plan2.stages.diagnostico?.designSystem });
+      plan2.steps[stage] = 'pronto'; delete plan2.error;
+      saveClient({ ...current, plan: { ...plan2 } });
+      setMsg(`Etapa "${label}" regerada a partir do cadastro atual.`);
+    } catch (e) {
+      plan2.steps[stage] = 'erro'; plan2.error = `${label}: ${e.message}`;
+      saveClient({ ...current, plan: { ...plan2 } });
+      setMsg(`Falha ao regerar "${label}": ${e.message}`);
+    }
+    setBusy('');
+  }
+
   const plan = sel?.plan;
   const diag = plan?.stages?.diagnostico;
   const allScripts = [...(plan?.stages?.roteiros?.roteiros || []).map((r, i) => ({ r, i, extra: false })),
@@ -307,9 +358,9 @@ export default function Page() {
           </section>
         )}
 
-        {view === 'novo' && (
-          <form className="card" onSubmit={register}>
-            <h1>Novo cliente</h1>
+        {(view === 'novo' || view === 'editar') && (
+          <form className="card" onSubmit={view === 'editar' ? saveEdit : register}>
+            <h1>{view === 'editar' ? `Editar cadastro — ${sel?.name || ''}` : 'Novo cliente'}</h1>
             <p className="muted">Cadastre a loja, consulte o Instagram real e gere o plano completo no padrão MVM: diagnóstico, 3 pacotes de identidade, bios, calendário, vitrine, Stories, roteiros, campanha e PDF.</p>
             <div className="grid2">
               <label>Nome da loja *<input value={form.name} onChange={e => set('name', e.target.value)} placeholder="Ex.: Shoes Palmas" /></label>
@@ -341,12 +392,14 @@ export default function Page() {
             </label>
             <div className="grid2">
               <label>Logo atual da loja<input type="file" accept="image/*" onChange={e => readFiles(e.target.files, (url, name) => setForm(f => ({ ...f, logoDataUrl: url, logoName: name })))} />
-                {form.logoDataUrl && <span className="row"><img className="thumb" src={form.logoDataUrl} alt="" /><small>{form.logoName} — a 1ª logo será evolução fiel dela</small></span>}</label>
+                {form.logoDataUrl && <span className="row"><img className="thumb" src={form.logoDataUrl} alt="" /><small>{form.logoName} — a 1ª logo será evolução fiel dela</small>{view === 'editar' && <button type="button" className="btn small ghost" onClick={() => setForm(f => ({ ...f, logoDataUrl: '', logoName: '' }))}>Remover logo</button>}</span>}</label>
               <label>Fotos de produtos<input type="file" accept="image/*" multiple onChange={e => readFiles(e.target.files, url => setForm(f => ({ ...f, productPhotos: [...f.productPhotos, url].slice(0, 6) })))} />
-                <span className="row">{form.productPhotos.map((p, i) => <img key={i} className="thumb" src={p} alt="" />)}</span></label>
+                <span className="row">{form.productPhotos.map((p, i) => <span key={i}><img className="thumb" src={p} alt="" />{view === 'editar' && <button type="button" className="btn small ghost" onClick={() => setForm(f => ({ ...f, productPhotos: f.productPhotos.filter((_, j) => j !== i) }))}>✕</button>}</span>)}</span></label>
             </div>
             <label>Observações<textarea rows={2} value={form.notes} onChange={e => set('notes', e.target.value)} placeholder="O que a equipe já sabe da loja…" /></label>
-            <button className="btn big" type="submit">Cadastrar cliente</button>
+            <div className="row"><button className="btn big" type="submit">{view === 'editar' ? 'Salvar alterações' : 'Cadastrar cliente'}</button>
+            {view === 'editar' && <button type="button" className="btn ghost" onClick={() => setView('cliente')}>Cancelar</button>}</div>
+            {view === 'editar' && <p className="muted">Salvar não apaga o plano atual. Depois, regere o plano inteiro ou só as etapas afetadas. Edições ficam salvas neste navegador{health?.database ? ' e no banco' : ' (configure DATABASE_URL para valer em todos os aparelhos)'}.</p>}
           </form>
         )}
 
@@ -362,6 +415,10 @@ export default function Page() {
                   <span>@{c.instagram} · {c.segment}</span>
                   <span>{[c.city && `${c.city}/${c.state}`, c.type].filter(Boolean).join(' · ')}</span>
                   <em>{c.plan ? `Plano: ${STEPS.filter(([s]) => c.plan.steps?.[s] === 'pronto').length}/${STEPS.length} etapas` : 'Sem plano gerado'}</em>
+                  <span className="row" onClick={e => e.stopPropagation()}>
+                    <button className="btn small ghost" onClick={() => startEdit(c)}>✏️ Editar</button>
+                    <button className="btn small ghost" onClick={() => deleteClient(c)}>🗑 Excluir</button>
+                  </span>
                 </article>
               ))}
             </div>
@@ -383,6 +440,9 @@ export default function Page() {
                 <button className="btn" disabled={!!busy} onClick={() => generatePlan(sel)}>{busy ? 'Gerando…' : plan ? (stepsDone === STEPS.length ? 'Gerar de novo' : 'Continuar geração') : 'Gerar plano completo'}</button>
                 {plan && stepsDone > 0 && <button className="btn ghost" disabled={!!busy} onClick={() => generatePlan(sel, { restart: true })}>Regerar tudo</button>}
                 {plan && <button className="btn ghost" onClick={() => window.print()}>Baixar PDF</button>}
+                <button className="btn ghost" disabled={!!busy} onClick={() => startEdit(sel)}>✏️ Editar cadastro</button>
+                <button className="btn ghost" disabled={busy === 'ig'} onClick={() => reconsult(sel)}>{busy === 'ig' ? 'Consultando…' : '↻ Reconsultar Instagram'}</button>
+                <button className="btn ghost" disabled={!!busy} onClick={() => deleteClient(sel)}>🗑 Excluir</button>
               </div>
             </section>
 
@@ -392,6 +452,7 @@ export default function Page() {
                 {STEPS.map(([s, label]) => (
                   <li key={s} className={plan?.steps?.[s] || ''}>
                     <span>{plan?.steps?.[s] === 'pronto' ? '✅' : plan?.steps?.[s] === 'gerando' ? '⏳' : plan?.steps?.[s] === 'erro' ? '❌' : '○'}</span>{label}
+                    <button className="btn small ghost" disabled={!!busy} onClick={() => regenStage(sel, s)}>{busy === s ? 'Gerando…' : plan?.steps?.[s] === 'pronto' ? 'Regerar etapa' : 'Gerar etapa'}</button>
                   </li>
                 ))}
               </ul>
